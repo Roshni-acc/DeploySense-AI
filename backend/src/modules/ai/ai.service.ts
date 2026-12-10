@@ -70,25 +70,20 @@ Provide a structured analysis strictly formatted as valid JSON matching this exa
   ]
 }`;
 
-    const candidateModels = ['gemini-1.5-flash', 'gemini-1.5-pro', 'gemini-pro'];
-    let responseText = '';
-
-    for (const modelName of candidateModels) {
-      try {
-        const model = this.aiClient.getGenerativeModel({ model: modelName });
-        const response = await model.generateContent(prompt);
-        responseText = response.response.text();
-        if (responseText) break;
-      } catch (err) {
-        // try next model in candidate list
-      }
+    // Send requests only to the configured model. Silently switching IDs can
+    // make GEMINI_MODEL appear to be ignored and hide invalid deployment config.
+    const modelName = this.configService.get<string>('GEMINI_MODEL')?.trim() || 'gemini-3.6-flash';
+    try {
+      const model = this.aiClient.getGenerativeModel({ model: modelName });
+      const response = await model.generateContent(prompt);
+      const responseText = response.response.text();
+      if (responseText) return this.parseJsonResponse(responseText, serviceName, rawLogs);
+    } catch (err: any) {
+      const status = typeof err?.status === 'number' ? err.status : 'unknown';
+      this.logger.warn(`Configured Gemini model ${modelName} request failed (${status}); using local analysis.`);
     }
 
-    if (!responseText) {
-      return this.heuristicFallback(serviceName, rawLogs);
-    }
-
-    return this.parseJsonResponse(responseText, serviceName, rawLogs);
+    return this.heuristicFallback(serviceName, rawLogs);
   }
 
   private parseJsonResponse(text: string, serviceName: string, rawLogs: string): AiAnalysisResult {

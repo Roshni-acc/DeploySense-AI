@@ -13,6 +13,16 @@ export interface IncidentAlertPayload {
   suggestedFix: string;
 }
 
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (character) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;',
+  })[character]!);
+}
+
 @Injectable()
 export class NotificationsService {
   private readonly logger = new Logger(NotificationsService.name);
@@ -76,6 +86,12 @@ export class NotificationsService {
     if (!this.mailTransporter) return false;
 
     try {
+      const serviceName = escapeHtml(incident.serviceName);
+      const environment = escapeHtml(incident.environment);
+      const severity = escapeHtml(incident.severity);
+      const rootCause = escapeHtml(incident.rootCause);
+      const likelyCause = escapeHtml(incident.likelyCause);
+      const suggestedFix = escapeHtml(incident.suggestedFix);
       const mailOptions: nodemailer.SendMailOptions = {
         from: '"DeploySense Monitoring" <alerts@deploysense.ai>',
         to,
@@ -83,19 +99,19 @@ export class NotificationsService {
         html: `
           <div style="font-family: Arial, sans-serif; padding: 20px; color: #333;">
             <h2 style="color: #ef4444;">🚨 DeploySense AI Incident Alert</h2>
-            <p><strong>Service:</strong> ${incident.serviceName}</p>
-            <p><strong>Environment:</strong> ${incident.environment}</p>
-            <p><strong>Severity:</strong> <span style="color:red; font-weight:bold;">${incident.severity}</span></p>
+            <p><strong>Service:</strong> ${serviceName}</p>
+            <p><strong>Environment:</strong> ${environment}</p>
+            <p><strong>Severity:</strong> <span style="color:red; font-weight:bold;">${severity}</span></p>
             <p><strong>AI Confidence Score:</strong> ${incident.aiConfidence}%</p>
             <hr />
             <h3>🔍 Root Cause Analysis</h3>
-            <p style="background: #fee2e2; padding: 12px; border-radius: 6px; color: #991b1b;">${incident.rootCause}</p>
+            <p style="background: #fee2e2; padding: 12px; border-radius: 6px; color: #991b1b;">${rootCause}</p>
             
             <h3>Context & Underlying Signals</h3>
-            <p>${incident.likelyCause}</p>
+            <p>${likelyCause}</p>
             
             <h3>🛠️ Recommended Remediation</h3>
-            <pre style="background: #f3f4f6; padding: 14px; border-radius: 6px; border: 1px solid #e5e7eb;">${incident.suggestedFix}</pre>
+            <pre style="background: #f3f4f6; padding: 14px; border-radius: 6px; border: 1px solid #e5e7eb;">${suggestedFix}</pre>
             
             <p style="font-size: 0.8rem; color: #6b7280; margin-top: 24px;">DeploySense AI Monitoring System</p>
           </div>

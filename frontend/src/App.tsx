@@ -32,6 +32,7 @@ export default function App() {
   const [selectedIncident, setSelectedIncident] = useState<Incident | null>(null);
   const [resolvingId, setResolvingId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   // Category filter state
   const [activeCategoryTab, setActiveCategoryTab] = useState<'ALL' | 'DEPLOYMENT' | 'BUILD'>('ALL');
@@ -86,40 +87,18 @@ export default function App() {
 
   const markAsFixed = async (incidentId: string) => {
     setResolvingId(incidentId);
+    setActionError(null);
     try {
       const res = await fetch(`${API_BASE}/logs/incidents/${incidentId}/resolve`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
       });
       const resolvedAt = new Date().toISOString();
-      if (res.ok) {
-        // Update local state instantly for UX
-        setIncidents((prev) =>
-          prev.map((inc) =>
-            inc.id === incidentId
-              ? { ...inc, status: 'CLOSED', resolvedAt }
-              : inc
-          )
-        );
-        if (selectedIncident?.id === incidentId) {
-          setSelectedIncident((prev) => prev ? { ...prev, status: 'CLOSED', resolvedAt } : null);
-        }
-      } else {
-        // Still update UI optimistically if DB is offline (transient mode)
-        setIncidents((prev) =>
-          prev.map((inc) =>
-            inc.id === incidentId
-              ? { ...inc, status: 'CLOSED', resolvedAt }
-              : inc
-          )
-        );
-        if (selectedIncident?.id === incidentId) {
-          setSelectedIncident((prev) => prev ? { ...prev, status: 'CLOSED', resolvedAt } : null);
-        }
+      const result = await res.json().catch(() => null);
+      if (!res.ok || result?.success === false) {
+        throw new Error(result?.error || `Could not resolve incident (${res.status}).`);
       }
-    } catch {
-      // Optimistic update even on network error
-      const resolvedAt = new Date().toISOString();
+      // Update local state after the server confirms the change.
       setIncidents((prev) =>
         prev.map((inc) =>
           inc.id === incidentId
@@ -130,6 +109,8 @@ export default function App() {
       if (selectedIncident?.id === incidentId) {
         setSelectedIncident((prev) => prev ? { ...prev, status: 'CLOSED', resolvedAt } : null);
       }
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : 'Could not resolve incident. Please try again.');
     } finally {
       setResolvingId(null);
     }
@@ -137,18 +118,23 @@ export default function App() {
 
   const softDeleteIncident = async (incidentId: string) => {
     setDeletingId(incidentId);
+    setActionError(null);
     try {
-      await fetch(`${API_BASE}/logs/incidents/${incidentId}/soft-delete`, {
+      const res = await fetch(`${API_BASE}/logs/incidents/${incidentId}/soft-delete`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
       });
-    } catch {
-      // Optimistic soft delete
-    } finally {
+      const result = await res.json().catch(() => null);
+      if (!res.ok || result?.success === false) {
+        throw new Error(result?.error || `Could not delete incident (${res.status}).`);
+      }
       setIncidents((prev) => prev.filter((inc) => inc.id !== incidentId));
       if (selectedIncident?.id === incidentId) {
         setSelectedIncident(null);
       }
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : 'Could not delete incident. Please try again.');
+    } finally {
       setDeletingId(null);
     }
   };
@@ -460,7 +446,7 @@ jobs:
         <div className="header-actions">
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '8px 16px', borderRadius: '30px', background: 'rgba(255,255,255,0.05)', border: '1px solid var(--border-color)', fontSize: '0.85rem' }}>
             <span className="pulse-dot"></span>
-            <span>Gemini AI Engine Active</span>
+            <span>AI Diagnostics Available</span>
           </div>
 
           <button
@@ -523,6 +509,13 @@ jobs:
           </button>
         </div>
       </header>
+
+      {actionError && (
+        <div className="action-error" role="alert">
+          <span>{actionError}</span>
+          <button type="button" onClick={() => setActionError(null)} aria-label="Dismiss error"><X size={16} /></button>
+        </div>
+      )}
 
       {/* OVERVIEW STATS GRID */}
       <div className="stats-grid">
