@@ -5,7 +5,6 @@ import { NotificationsService, IncidentAlertPayload } from './notifications.serv
 
 describe('NotificationsService', () => {
   let service: NotificationsService;
-
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
