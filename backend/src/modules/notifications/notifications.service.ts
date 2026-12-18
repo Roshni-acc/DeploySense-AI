@@ -53,7 +53,7 @@ export class NotificationsService {
     const ccEmail = this.configService.get<string>('ALERT_EMAIL_CC');
     const bccEmail = this.configService.get<string>('ALERT_EMAIL_BCC');
 
-    // Send Real Email if SMTP credentials present
+   
     if (this.mailTransporter) {
       const emailSuccess = await this.sendEmailAlert(recipientEmail, ccEmail, bccEmail, incident);
       results.push({ channel: 'EMAIL', success: emailSuccess });
