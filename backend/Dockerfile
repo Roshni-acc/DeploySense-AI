@@ -1,6 +1,5 @@
 # Multi-stage Dockerfile for NestJS Backend
 FROM node:20-alpine AS builder
-
 WORKDIR /app
 
 COPY package*.json ./

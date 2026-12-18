@@ -26,7 +26,7 @@ async function bootstrap() {
   );
 
   await app.listen(port);
-  logger.log(`🚀 DeploySense Backend API is running on http://localhost:${port}`);
+  logger.log(`🚀 DeploySense Backend API  is running on http://localhost:${port}`);
 }
 
 bootstrap();
